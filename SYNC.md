@@ -26,6 +26,8 @@ Commit one file per commit with a Conventional Commit message — see the
 ## Layout
 
 - `skills/<name>/SKILL.md` — one folder per skill, with `name` + `description` frontmatter.
+- `commands/<name>.md` — global OpenCode commands (`/ship`), linked into
+  `~/.config/opencode/commands` by `scripts/link-opencode-commands.sh`.
 - `.gitignore` — upstream skill directories installed locally by the CLI.
 - `.skill-lock.json` — provenance for every CLI-installed skill.
 - `opencode.json` — registers `./skills` for OpenCode discovery when working inside this repo.
