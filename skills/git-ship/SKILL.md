@@ -60,6 +60,14 @@ Decide from the output:
   sibling site change are two ships in one pass.
 - A `status` entry outside the change set is **not yours**. Leave it; name it in the report.
 
+**Resolving the scope word.** "This repo", "only this repo", "ship this" means the repo whose
+`git diff` the user is looking at — the changes they can see on screen. That diff is the change
+set, and its toplevel is the repo set. Another dirty repo is not in scope unless the user names
+it; mention it in one line and move on.
+
+Conversation recency is not a signal: where the session edited most recently has nothing to do
+with which diff is on the user's screen.
+
 If `gh auth status` fails, still branch, commit and push; report the PR step as blocked once.
 
 ## Phase 1 — Branch
@@ -109,6 +117,17 @@ Then stop. Do not ask whether to merge.
 | Push rejected (non-fast-forward) | report; never force |
 | `gh` unauthenticated | ship the branch, report the PR command |
 | Guard refused a command | read the reason, change the command shape (literal name, split the line), retry once |
+| Scope word has no path anchor and two repos are dirty | preflight both, ask once in that same message; never choose by conversation recency |
+| A commit touches more than one file | the commit is wrong by definition — `git reset --soft <base>` and redo through `git-atomic-commit` |
 
 A genuine blocker is stated once. Everything else is executed. Never end a ship with a question
 the user already answered.
+
+## Failure log
+
+Every entry is a ship that had to be undone. Read before starting.
+
+| Date | Symptom | Root cause | Rule that now prevents it |
+|---|---|---|---|
+| 2026-12-09 | Shipped the API monorepo while the user meant the sibling website repo; a commit landed on `main` and had to be reset | The scope word "only this repo" was resolved from the repo of the last forty turns instead of the paths in the user's message and SCM screenshot (`assets/`, `utils/`, `index.php`) | Phase 0 *Resolving the scope word*: paths on screen outrank recency; two anchors absent → ask once before writing |
+| 2026-12-09 | A five-file feature landed as one commit; every commit had `files>1` | Hand-grouping by "logical unit" instead of delegating the split | Phase 2 defers to `git-atomic-commit`; the `files=1` verification loop is part of the report, not optional |
