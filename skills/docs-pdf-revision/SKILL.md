@@ -13,6 +13,18 @@ description: Turns a PDF product/revision document (screenshots + numbered annot
 
 Skip it for a trivial text-only PDF: `pdftotext -layout` is enough there.
 
+## Triage first
+
+Not every PDF needs renders. Classify the file before invoking the extractor:
+
+1. Run `pdftotext -layout "DOC.pdf" - | head -80` (add `-raw` if columns wrap badly).
+2. If the output is a clean text/table export — phpMyAdmin/query results, invoices, receipts, logs —
+   use it directly and stop. Rendering adds no information and loses column alignment.
+3. If the PDF has screenshots, numbered annotations, forms, charts, or layout that carries meaning,
+   run the PyMuPDF flow below.
+
+The extractor is for visual documents; `pdftotext -layout` is the fast path for data-only documents.
+
 ## Why PyMuPDF and not the browser
 
 A model cannot ingest a PDF directly, so the file must become images/text. Rendering it through

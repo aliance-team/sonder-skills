@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
-# Link this repo's OpenCode commands into the global config directory, so a
+# Install this repo's OpenCode commands into the global config directory, so a
 # fresh machine only needs: clone sonder-skills to ~/.agents, run this script.
 #
-# Safe to re-run: an existing correct symlink is reported, never duplicated.
+# Commands are COPIED, not symlinked: OpenCode's command discovery reads the
+# configured directories and does not pick up a symlinked *.md in practice, so a
+# symlinked command silently never appears in the / menu.
+#
+# Safe to re-run: an up-to-date copy is reported and left alone.
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -15,11 +19,13 @@ for src in "$repo"/commands/*.md; do
   name=$(basename "$src")
   link="$dest/$name"
 
-  if [ -L "$link" ] && [ "$(readlink -f "$link")" = "$(readlink -f "$src")" ]; then
+  if [ -f "$link" ] && [ ! -L "$link" ] && cmp -s "$src" "$link"; then
     echo "ok      $name"
   else
-    ln -sfn "$src" "$link"
-    echo "linked  $name"
+    # Drop a stale copy or a legacy symlink before writing the real file.
+    rm -f "$link"
+    cp "$src" "$link"
+    echo "copied  $name"
   fi
   count=$((count + 1))
 done

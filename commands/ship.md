@@ -1,27 +1,20 @@
 ---
-description: Branch, atomically commit, push and open the PR for the pending work
+description: Branch, atomically commit, push and open the PR — execute the git-ship skill end to end
 ---
 
-Ship the pending work in this repository end to end. Do not print commands for me
-to paste: run them.
+Ship the pending work in this repository end to end by executing the `git-ship` skill.
 
-1. Inspect `git status --short`, the current branch, and any local commits the
-   remote does not have.
-2. If the branch is `main` or `master`, create one that follows the convention in
-   AGENTS.md: `<prefix>/<type>-<short-description>`. Never branch off a dirty tree
-   you do not own — report unrelated modifications instead of committing them.
-3. One Conventional Commit per file (see the `git-atomic-commit` skill). Never
-   `git add -A`, never `--amend`, never `--force`.
-4. Push and open the PR with:
+Do not print commands for me to paste: run them. Do not ask whether to proceed — this command
+is the authorization.
 
-   bash ~/.agents/skills/git-pr-flow/scripts/pr-anywhere.sh
+The flow, and the skill that owns each step:
 
-   It selects ssh, the gh credential helper, or an interactive prompt, pushes
-   first, and only then creates the PR. Do not hand-roll `git push` plus
-   `gh pr create`: a failed push must never reach the PR step.
-5. If the script prints `via interactive`, stop and hand me that single command.
-   A password prompt needs a terminal and I have none.
-6. Report the branch, each commit subject, and the PR URL. Do not merge, do not
-   mark ready, do not deploy — I finish the flow on GitHub.
+1. `git-ship` preflight — repos, branches, change set, credentials.
+2. `git-branch` — conforming feature branch, never `main`/`master`.
+3. `git-atomic-commit` — one Conventional Commit per file.
+4. `git-open-pr` — push, then create or reuse the PR (ready for review, never draft unless I say so).
+
+Report each branch, commit subject, PR URL and the checks actually run. Do not merge, do not
+deploy, do not force-push — I finish the flow on GitHub.
 
 $ARGUMENTS, when present, is context for the PR body.
