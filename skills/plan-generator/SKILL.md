@@ -3,9 +3,9 @@ name: plan-generator
 description: Use this skill whenever the user wants to plan a feature, break a task into implementation steps, or asks for a spec/roadmap before writing code — e.g. "plan out how to add X", "I need a spec for Y before we touch it", "break this down into steps", "let's think through the approach before coding", "I don't want to just jump into this, let's figure out the steps first". Produces a single markdown plan file (spec, phased roadmap, checkbox tasks, explicit verification gates) meant to be handed off to execution later, by a human or by the plan-executor skill. Prefer this over jumping straight into code whenever the task is non-trivial. Not for reviewing or critiquing a plan the user already wrote (just discuss it directly), and not for non-coding planning (schedules, business strategy, go-to-market) — this is specifically for software implementation plans.
 license: MIT
 metadata:
-  pairs_with: plan-executor, adversarial-testing
+  pairs_with: plan-executor
   output_type: markdown-plan
-  contract_version: "1.2"
+  contract_version: "1.3"
 ---
 
 # Plan Generator
@@ -53,22 +53,37 @@ Verification can live in two places. Settle which before writing the gates:
 
 If the user already said which (e.g. "TDD", "test per phase", "test everything at the end"), use it and don't ask again. If not, wait until the implementation roadmap is complete — the answer only changes the verification structure, so don't interrupt earlier — then ask **one** question before writing the file: *"The implementation plan is ready. TDD (tests and a gate per phase) or deferred (build everything, then one verification phase writes the tests and checks all)?"* If you can't ask (non-interactive or running as a subagent), use `deferred` and say so in the Spec's assumptions.
 
-Either mode's test gates are adversarial: load the `adversarial-testing` skill when defining them and use the gate formats in step 4.
+Then settle whether the plan includes **adversarial review/gates**. Always ask this every time a plan is generated (unless the user already specified it in the request):
+> Include adversarial review and hardening gates (adversarial review, property tests, fuzzing), or functional gates only?
+
+- If the user already specified it in the request, use that answer without asking again.
+- If you can't ask (non-interactive or running as a subagent), default to **adversarial review off** and record that in the Spec assumptions.
+- If adversarial review is **enabled**: load the `adversarial-testing` skill when defining gates and use the adversarial gate formats in step 4.
+- If adversarial review is **disabled** (default): do not load `adversarial-testing`; gates are basic functional checks only.
 
 ### 4. Verification gates
 Every phase ends with at least one gate: a concrete, checkable pass/fail condition — "existing tests pass", "endpoint returns 201 with a valid payload", "migration runs cleanly on a fresh DB". Not "review the code" — that isn't checkable. If a gate can't be stated concretely, the phase is probably too vague and needs breaking down further.
 
 Gates are what let `plan-executor` (or a human) know it's safe to move forward, instead of discovering three phases later that phase 2 was silently broken.
 
-Test gates are adversarial. When defining them — each phase gate in `tdd`, the Verification phase in `deferred` — load the `adversarial-testing` skill and write gates with its three strategies (adversarial review, property-based testing, fuzzing), choosing which apply per the skill. Use these exact formats:
+**If adversarial review is enabled:** when defining test gates — each phase gate in `tdd`, the Verification phase in `deferred` — load the `adversarial-testing` skill and write gates with its three strategies (adversarial review, property-based testing, fuzzing), choosing which apply per the skill. Use these exact formats:
 
 - `- [ ] **Gate:** adversarial review → no P0/P1 findings open`
 - `- [ ] **Gate:** property: <invariant> holds over <N> generated inputs`
 - `- [ ] **Gate:** fuzz: <target> survives <N> malformed inputs with no uncaught exception`
 
-**`tdd` mode:** every phase's gate is that phase's own adversarial test run — the review, plus the property or fuzz suite it owns, written with the formats above.
+- **`tdd` mode:** every phase's gate is that phase's own adversarial test run — the review, plus the property or fuzz suite it owns, written with the formats above.
+- **`deferred` mode:** implementation phases carry `- [ ] **Gate:** deferred → Phase N`; the Verification phase runs the adversarial gates.
 
-**`deferred` mode:** implementation phases contain no task that runs tests, typecheck, lint, or a build, and each ends with `- [ ] **Gate:** deferred → Phase N`, where N is the Verification phase. The last implementation phase is followed by `## Phase N: Verification`: it writes the tests, runs the checks once, and holds all the real gates, each concrete and checkable as above. Deferred gates point at Verification, never at Closeout.
+**If adversarial review is disabled (default):** use straightforward functional gates instead.
+
+- Every phase still ends with at least one concrete, checkable gate (the existing rule stays).
+- Examples: `- [ ] **Gate:** scoped tests pass`, `- [ ] **Gate:** endpoint returns 201 with valid payload`, `- [ ] **Gate:** migration runs cleanly`.
+- **`tdd` mode:** each phase ends with its own functional test/verification gate.
+- **`deferred` mode:** implementation phases still have `- [ ] **Gate:** deferred → Phase N`; the Verification phase writes and runs functional tests/checks once, with no adversarial review or property/fuzz suites.
+- No adversarial review, property tests, or fuzzing are required or generated.
+
+**`deferred` mode structure (both choices):** implementation phases contain no task that runs tests, typecheck, lint, or a build, and each ends with `- [ ] **Gate:** deferred → Phase N`, where N is the Verification phase. The last implementation phase is followed by `## Phase N: Verification`: it writes the tests, runs the checks once, and holds all the real gates, each concrete and checkable as above. Deferred gates point at Verification, never at Closeout.
 
 ### 5. Closeout
 
@@ -155,6 +170,8 @@ Format rules:
 - The Closeout phase is always last and always present; its gate is checked last
 - File name: descriptive (`plan-refund-handling.md`), not generic (`plan.md`), whenever the user might have more than one plan around
 
+The adversarial gates shown in the examples apply only when adversarial review is enabled. When it is disabled, replace them with one concrete functional gate per phase (and in the `deferred` Verification phase, use functional test gates instead of the three adversarial gates).
+
 ## After writing
 
-Don't just report "done." Briefly walk the user through the phases and confirm the breakdown, the gates, and the waves (which phases can run concurrently and why) look right, plus which test mode it uses, before treating the plan as final — that confirmation is the point of writing it down instead of just starting to code.
+Don't just report "done." Briefly walk the user through the phases and confirm the breakdown, the gates, and the waves (which phases can run concurrently and why) look right, plus which test mode it uses and whether adversarial review is enabled and that the gates match that choice, before treating the plan as final — that confirmation is the point of writing it down instead of just starting to code.
